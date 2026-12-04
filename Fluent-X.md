@@ -112,7 +112,7 @@ Adding IPC message listener:<br>
 > <details><summary>parses into (click):</summary>
 > <pre><nobr>window.addEventListener('busMessage', function(event) {
 >     const message = event.detail;
->     fx.pushString({"Got your message, dear backend!": message})
+>     push({"Got your message, dear backend!": message})
 > });</nobr></pre></details>
 
 ---
@@ -179,12 +179,12 @@ Scanning directories:
 > ```javascript
 > scan("~/Hotoe").then(dir => {
 >         dir.items.forEach(item => {
->             const [name, path, isDir, size] = item;
+>             const {name, path, isDir, size} = item;
 >             console.log(`${isDir ? "📁" : "📄"} ${name} (${size} bytes)`);
 >         });
 >     });
 > ```
-> Each item in `dir.items` returns a fixed 4-element array:
+> Each item in `dir.items` returns an object with 4 fields:
 > 1. `name` *(string)* — File name (`"main.py"`)
 > 2. `path` *(string)* — Full resolved path (`"/home/user/Hotoe/main.py"`)
 > 3. `isDir` *(boolean)* — `true` if directory, `false` if file
@@ -235,7 +235,7 @@ Executing fire-and-forget terminal command:<br>
 > exec("python main.py", {"timeout": 30000})
 > ```
 >
-> Promise returns with 3 strings array: <br>
+> Promise returns an object with 3 fields: <br>
 > `stdout`, `stderr` and `exitCode` <br>
 
 Starting a background daemon:<br>
