@@ -1,3 +1,45 @@
+<h1><p align=center>v0.4.0</p></h1>
+
+0.4.0 brought a new backend to hotoe. It now works on Qt with chromium webview because the memory difference in some environments finally reached values too big to ignore _~300 Mib_ (chrome eats up less RAM, its faster, more reliable and modern).<br>
+Also you can spot a few important bugfixes and a new convenient way of closing apps with `hotoe close` by application id
+
+<h3><p align=center>Wayland</p></h3>
+
+**The engine moved from GTK4 + WebKitGTK to Qt6 + QtWebEngine (Chromium)**<br>
+<sup>`localStorage` from the old engine is not carried over.</sup>
+
+New system dependencies: `pyside6`, `qt6-webengine`, `layer-shell-qt`, `pyzmq`.
+
+With debug enabled, DevTools open in Chromium at `http://127.0.0.1:9222`
+
+<sub>bugfixes:</sub><br>
+Removed the constant redraw and the 10 ms socket polling.<br>
+`kill()` no longer freezes the interface.
+
+<h3><p align=center>CLI</p></h3>
+
+Added `hotoe list` and `hotoe close <app_id>` (`-f` to force).
+
+`<html>` attributes are no longer stripped, and the `rgba(0,0,0,0.01)` background style is no longer added.
+
+`run.sh` no longer installs anything with `pip`, it only checks dependencies
+
+
+The default app id no longer changes on every launch.
+
+`pip` runs only if `pyzmq` is missing.
+
+Old cached engine auto-updates (this will be a feature as long as backwards compatibility is still maintained)
+
+<br><sub>for developers (me):</sub><br>
+Added the `HOTOE_ENGINE_DIR` variable to run an unreleased engine version
+
+<sub>bugfixes:</sub><br>
+`fxAPI` is now injected only once, at the start of `<head>`, after `<meta charset="utf-8">` <br>
+`receive {}` and `focus {}` are expanded only inside scripts.
+
+<br><br><br><br>
+
 <h1><p align=center>v0.3.0</p></h1>
 
 A lot of work has gone into bug fixes in this release, and honestly, it should have been v0.1.0 instead of the original release.
