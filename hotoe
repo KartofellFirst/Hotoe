@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
 
 import argparse
-import importlib
+import fcntl
+import glob
+import hashlib
 import json
 import logging
 import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import zipfile
-from random import randint
 from urllib.request import Request, urlopen
 
-ENGINE_ZIP_URL = {
-    "linux-wayland": "https://github.com/KartofellFirst/Hotoe-Wayland/releases/download/v1.2.0/Hotoe-Wayland.zip"
-}
-FXAPI_JS_URL = {
-    "linux-wayland": "https://github.com/KartofellFirst/Hotoe-Wayland/releases/download/v1.2.0/fxAPI.js"
-}
+RELEASE = "https://github.com/KartofellFirst/Hotoe-Wayland/releases/download/v2.0.0"
+ENGINE_ZIP_URL = {"linux-wayland": f"{RELEASE}/Hotoe-Wayland.zip"}
+FXAPI_JS_URL = {"linux-wayland": f"{RELEASE}/fxAPI.js"}
 
-VERSION = "v0.2.0"
+VERSION = "v0.4.0"
 
-WAYLAND_PIP_REQUIREMENTS = ["PyGObject", "pycairo", "pyzmq"]
+SYSTEM_PACKAGES_HINT = "e.g. Arch: sudo pacman -S pyside6 qt6-webengine layer-shell-qt python-pyzmq"
 
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".cache", "hotoe")
 
@@ -38,7 +37,6 @@ LISTENERS = {
 logger = logging.getLogger("hotoe")
 
 def detect_platform():
-    """'linux-wayland'/'linux-x11'/'windows'/'macos'/'unknown'"""
     system = platform.system()
     if system == "Linux":
         if os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland" or os.environ.get("WAYLAND_DISPLAY"):
@@ -48,7 +46,6 @@ def detect_platform():
     if system == "Darwin": return "macos"
     return "unknown"
 
-logger = logging.getLogger("hotoe")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 PLATFORM = detect_platform()
@@ -67,36 +64,17 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
     exit 1
 fi
 
-check_native() {
-    "$PYTHON_BIN" -c "
-import gi, sys
-gi.require_version('Gtk', '4.0')
-gi.require_version('Gtk4LayerShell', '1.0')
-gi.require_version('WebKit', '6.0')
-from gi.repository import Gtk, Gtk4LayerShell, WebKit
-" >/dev/null 2>&1
-}
-
-check_pip_pkgs() {
-    "$PYTHON_BIN" -c "import gi, cairo, zmq" >/dev/null 2>&1
-}
-
-if ! check_pip_pkgs; then
-    echo "Installing missing Python packages (PyGObject, pycairo, pyzmq)..."
-    "$PYTHON_BIN" -m pip install --user PyGObject pycairo pyzmq \
-        || "$PYTHON_BIN" -m pip install --user --break-system-packages PyGObject pycairo pyzmq \
-        || {
-            echo "Could not install required packages automatically." >&2
-            echo "Install manually: PyGObject, pycairo, pyzmq" >&2
-            exit 1
-        }
-fi
-
-if ! check_native; then
-    echo "Error: missing system GTK4 / Gtk4LayerShell / WebKit6 libraries." >&2
-    echo "These come from your OS package manager, e.g.:" >&2
-    echo "  Arch:   pacman -S gtk4-layer-shell webkitgtk-6.0" >&2
-    echo "  Debian: apt install gir1.2-gtk-4.0 gir1.2-webkit-6.0 libgtk4-layer-shell0" >&2
+if ! "$PYTHON_BIN" - <<'PY'
+import os, sys
+import zmq
+from PySide6 import QtWebEngineQuick, QtWebChannel
+from PySide6.QtCore import QLibraryInfo
+qml = QLibraryInfo.path(QLibraryInfo.LibraryPath.QmlImportsPath)
+sys.exit(0 if os.path.isfile(os.path.join(qml, "org/kde/layershell/qmldir")) else "layer-shell-qt not found")
+PY
+then
+    echo "Error: missing system dependencies. Install them with your package manager:" >&2
+    echo "  Arch: sudo pacman -S pyside6 qt6-webengine layer-shell-qt python-pyzmq" >&2
     exit 1
 fi
 
@@ -123,17 +101,15 @@ def ensure_wayland_venv():
     )
     return venv_python
 
-def install_wayland_pip_requirements(venv_python):
-    logger.info("Installing pip requirements into venv")
-    subprocess.run(
-        [venv_python, "-m", "pip", "install", *WAYLAND_PIP_REQUIREMENTS],
-        check=True,
-    )
-
+def ensure_zmq(venv_python):
+    if subprocess.run([venv_python, "-c", "import zmq"], capture_output=True).returncode == 0:
+        return
+    logger.info("Installing pyzmq into venv")
+    subprocess.run([venv_python, "-m", "pip", "install", "pyzmq"], check=True)
 
 
 # ============================================================
-# Downloading 
+# Downloading
 # ============================================================
 
 def _download(url, dest_path):
@@ -145,7 +121,7 @@ def _download(url, dest_path):
     try:
         with urlopen(req, timeout=60) as resp, open(tmp_path, "wb") as out:
             shutil.copyfileobj(resp, out)
-        os.replace(tmp_path, dest_path)  
+        os.replace(tmp_path, dest_path)
     except Exception:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
@@ -176,49 +152,24 @@ def _fetch_engine_into(eng_dir):
 
     _download(FXAPI_JS_URL[PLATFORM], os.path.join(eng_dir, "fxAPI.js"))
     with open(os.path.join(eng_dir, ENGINE_READY_MARKER), "w") as f:
-        f.write("ok")
+        f.write(ENGINE_ZIP_URL[PLATFORM])
 
-def download_engine(force=False):
+def download_engine():
+    local = os.environ.get("HOTOE_ENGINE_DIR")
+    if local:
+        return os.path.abspath(local)
     eng_dir = os.path.join(CACHE_DIR, PLATFORM)
-    if force and os.path.isdir(eng_dir):
-        shutil.rmtree(eng_dir)
-    if _engine_is_ready(eng_dir):
-        return eng_dir
-    _fetch_engine_into(eng_dir)
+    if not _engine_is_ready(eng_dir):
+        shutil.rmtree(eng_dir, ignore_errors=True)
+        _fetch_engine_into(eng_dir)
     return eng_dir
-
-"""
-def download_engine(force=False):
-    eng_dir = os.path.join(CACHE_DIR, PLATFORM)
-    if force and os.path.isdir(eng_dir):
-        shutil.rmtree(eng_dir)
-    if _engine_is_ready(eng_dir):
-        return eng_dir
-
-    os.makedirs(eng_dir, exist_ok=True)
-    zip_path = os.path.join(eng_dir, "_engine_download.zip")
-    _download(ENGINE_ZIP_URL[PLATFORM], zip_path)
-
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        zf.extractall(eng_dir)
-    os.remove(zip_path)
-    _flatten_single_root(eng_dir)
-
-    with open(os.path.join(eng_dir, ENGINE_READY_MARKER), "w") as f:
-        f.write("ok")
-
-    download_fxapi()
-    return eng_dir
-
-def download_fxapi():
-    dest_path = os.path.join(CACHE_DIR, PLATFORM, "fxAPI.js")
-    if os.path.exists(dest_path): return dest_path 
-    _download(FXAPI_JS_URL[PLATFORM], dest_path)
-    return dest_path
-"""
 
 def _engine_is_ready(eng_dir):
-    return os.path.isfile(os.path.join(eng_dir, ENGINE_READY_MARKER))
+    try:
+        with open(os.path.join(eng_dir, ENGINE_READY_MARKER)) as f:
+            return f.read() == ENGINE_ZIP_URL[PLATFORM]
+    except OSError:
+        return False
 
 
 # ============================================================
@@ -226,7 +177,7 @@ def _engine_is_ready(eng_dir):
 # ============================================================
 
 _BINDING_CHECK_SCRIPT = r"""
-import json, importlib
+import json, os
 results = {}
 def check(name, fn):
     try:
@@ -235,54 +186,35 @@ def check(name, fn):
     except Exception as e:
         results[name] = str(e)
 
-check("gi", lambda: importlib.import_module("gi"))
-def _gi_stack():
-    import gi
-    gi.require_version("Gtk", "4.0")
-    gi.require_version("Gtk4LayerShell", "1.0")
-    gi.require_version("WebKit", "6.0")
-    from gi.repository import Gtk, Gio, Gdk, Gtk4LayerShell, WebKit
-check("gi_stack", _gi_stack)
-check("cairo", lambda: importlib.import_module("cairo"))
-check("zmq", lambda: importlib.import_module("zmq"))
+def pyside():
+    from PySide6 import QtQml, QtQuick, QtWebChannel, QtWebEngineQuick
+
+def layershell():
+    from PySide6.QtCore import QLibraryInfo
+    qml = QLibraryInfo.path(QLibraryInfo.LibraryPath.QmlImportsPath)
+    path = os.path.join(qml, "org/kde/layershell/qmldir")
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+
+check("PySide6 + QtWebEngine", pyside)
+check("layer-shell-qt (QML module)", layershell)
+check("pyzmq", lambda: __import__("zmq"))
 print(json.dumps(results))
 """
 
 def check_python_bindings(venv_python):
-    proc = subprocess.run(
-        [venv_python, "-c", _BINDING_CHECK_SCRIPT],
-        capture_output=True, text=True,
-    )
+    proc = subprocess.run([venv_python, "-c", _BINDING_CHECK_SCRIPT], capture_output=True, text=True)
     try:
         results = json.loads(proc.stdout.strip().splitlines()[-1])
     except Exception:
-        logger.error("[FAIL] could not parse binding check output -> %s", proc.stderr)
+        logger.error("[FAIL] could not parse dependency check output -> %s", proc.stderr)
         return False
-
-    labels = {
-        "gi": "gi (PyGObject)",
-        "gi_stack": "gi.repository: Gtk4 / Gtk4LayerShell / WebKit6",
-        "cairo": "cairo (pycairo)",
-        "zmq": "zmq (pyzmq)",
-    }
-    all_ok = True
-    for key, label in labels.items():
-        err = results.get(key)
+    for label, err in results.items():
         if err is None:
             logger.info("[OK]   %s", label)
         else:
-            all_ok = False
             logger.error("[FAIL] %s -> %s", label, err)
-    return all_ok
-
-def check_native_library():
-    from ctypes import util
-    pth = util.find_library("gtk4-layer-shell")
-    if pth is None:
-        logger.error("[FAIL] libgtk4-layer-shell.so")
-        return False
-    logger.info("[OK] libgtk4-layer-shell.so")
-    return True
+    return not any(results.values())
 
 # ============================================================
 # Parse and compile
@@ -305,20 +237,9 @@ class AppParser:
             self.fxAPI = f.read()
 
         self._inline_external_assets()
-
-        if "<script>" not in self.content: self.content = self.content.replace("</body>", "<script></script></body>")
-        if "<head>" not in self.content: self.content = self.content.replace("<body>", "<head></head><body>")
-
-        self.content = re.sub(r"<html[^>]*>", "<html>", self.content, flags=re.IGNORECASE)
-
-        self.content = self.content.replace("</head>", "<style>html { background: rgba(0,0,0,0.01); }</style></head>")
-
-        self.content = self.content.replace("<script>", f"\n<script>\n{self.fxAPI}\n</script>\n<script>")
-
+        self._expand_listeners()
         self.content = self.content.replace("{% LOCAL_BUS_ADDRESS %}", "ipc://hotoe-bus.ipc")
-        
-        for key, val in LISTENERS.items():
-            self._smart_listener_replace(key, val)
+        self._inject_fxapi()
 
         with open(os.path.join(self.output_dir, "execute", "hotoe-execute.html"), "w", encoding="utf-8") as f:
             f.write(self.content)
@@ -326,9 +247,30 @@ class AppParser:
             mf.write(self._create_manifest())
         return self.output_dir
 
+    def _expand_listeners(self):
+        def expand(match):
+            body = match.group(2)
+            for key, val in LISTENERS.items():
+                body = self._smart_listener_replace(body, key, val)
+            return match.group(1) + body + match.group(3)
+
+        self.content = re.sub(r"(<script\b[^>]*>)(.*?)(</script>)", expand,
+                              self.content, flags=re.IGNORECASE | re.DOTALL)
+
+    def _inject_fxapi(self):
+        self.content = re.sub(r"<meta\s+charset=[^>]*>", "", self.content, count=1, flags=re.IGNORECASE)
+        tag = f'\n<meta charset="utf-8">\n<script>\n{self.fxAPI}\n</script>'
+        for pattern in (r"<head(\s[^>]*)?>", r"<html(\s[^>]*)?>", r"<!doctype[^>]*>"):
+            m = re.search(pattern, self.content, flags=re.IGNORECASE)
+            if m:
+                self.content = self.content[:m.end()] + tag + self.content[m.end():]
+                return
+        self.content = tag + self.content
+
     def _create_manifest(self):
         meta_tags = re.findall(r'<meta\s+name=["\']([^"\']+)["\']\s+content=["\']([^"\']+)["\']\s*/?>', self.content)
-        rid = "".join(str(randint(0, 99)) for _ in range(10))
+        folder = os.path.basename(os.path.abspath(self.source_dir))
+        rid = hashlib.sha256(folder.encode()).hexdigest()[:16]
         result = { "id": f"com.hotoe.dummy-{rid}", "developer": "sleepyhead_forgot_to_set_meta_tags", "debug": self.debug_mode }
 
         for name, content in meta_tags:
@@ -336,11 +278,10 @@ class AppParser:
             elif name == 'developer': result['developer'] = content
         return json.dumps(result)
 
-    def _smart_listener_replace(self, key, js_prefix):
+    def _smart_listener_replace(self, content, key, js_prefix):
         pattern = re.compile(rf"(?<![:\w])\b{re.escape(key)}\s*\{{")
         result = []
         pos = 0
-        content = self.content
 
         while True:
             m = pattern.search(content, pos)
@@ -351,7 +292,7 @@ class AppParser:
 
             depth = 1
             i = m.end()
-            state = None  # None | 'sq' | 'dq' | 'tpl' | 'line_comment' | 'block_comment'
+            state = None
             tpl_depth = 0
 
             while i < len(content) and depth > 0:
@@ -411,7 +352,7 @@ class AppParser:
             result.append(f"{js_prefix}\n{body}\n}});")
             pos = i
 
-        self.content = "".join(result)
+        return "".join(result)
 
     def _inline_external_assets(self):
         content = self.content
@@ -464,8 +405,8 @@ def _copy_tree(src, dst):
             except: logger.warning("%s were ignored while copying project files", s)
 
 def stage_engine_into_project(project_dir, platform, input_file="index.html", debug=False):
-    fxapi_path = os.path.join(CACHE_DIR, platform, "fxAPI.js")
-    engine_dir = os.path.join(CACHE_DIR, platform)
+    engine_dir = download_engine()
+    fxapi_path = os.path.join(engine_dir, "fxAPI.js")
     output_dir = os.path.join(project_dir, ".hotoe")
     execute_dir = os.path.join(project_dir, ".hotoe", "execute")
     if os.path.isdir(output_dir): shutil.rmtree(output_dir)
@@ -484,25 +425,11 @@ def cmd_run(args):
     project_dir = args.wd or os.getcwd()
 
     if PLATFORM == "linux-wayland":
-        engine_dir = download_engine()
-
-        if not check_native_library():
-            logger.error(
-                "libgtk4-layer-shell not found, make sure its installed.\n"
-                "The library may exist under a versioned name (.so.0, .so.1, etc.) — "
-                "create a symlink to the unversioned .so name and try again."
-            )
-            sys.exit(1)
-
         venv_python = ensure_wayland_venv()
-        install_wayland_pip_requirements(venv_python)
+        ensure_zmq(venv_python)
 
         if not check_python_bindings(venv_python):
-            logger.error(
-                "Some bindings are still missing after pip install (see log above). "
-                "GI typelibs (Gtk4LayerShell/WebKit6) usually come from your system "
-                "package manager, e.g.: pacman -S gtk4-layer-shell webkitgtk-6.0"
-            )
+            logger.error("Missing system dependencies, %s", SYSTEM_PACKAGES_HINT)
             sys.exit(1)
 
         output_dir = stage_engine_into_project(
@@ -516,7 +443,7 @@ def cmd_run(args):
         try: subprocess.run([venv_python, "main.py"], cwd=output_dir, check=True)
         except subprocess.CalledProcessError as e:
             logger.error("Engine exited with code %d.", e.returncode)
-            if args.debug: raise 
+            if args.debug: raise
             sys.exit(e.returncode)
         except KeyboardInterrupt: sys.exit(130)
         return
@@ -527,7 +454,7 @@ def cmd_run(args):
         PLATFORM,
     )
     sys.exit(1)
-    
+
 def cmd_compile(args):
     project_dir = args.wd or os.getcwd()
     if PLATFORM not in ENGINE_ZIP_URL:
@@ -535,7 +462,6 @@ def cmd_compile(args):
             "Only Wayland is supported right now (detected: %s). "
             "Other platforms aren't implemented yet.", PLATFORM)
         sys.exit(1)
-    download_engine()
     output = stage_engine_into_project(project_dir=project_dir, platform=PLATFORM, input_file=args.set_main or "index.html")
     path = os.path.join(output, "run.sh")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -544,19 +470,58 @@ def cmd_compile(args):
     archive_path = shutil.make_archive(os.path.join(project_dir, "app"), "zip", output)
     logger.info("Compilation finished successfully -> %s", archive_path)
 
+def running_apps():
+    base = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache")
+    apps = []
+    for path in glob.glob(os.path.join(base, "hotoe", "apps", "*.json")):
+        try:
+            with open(path) as f:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    apps.append(json.load(f))
+                    continue
+            os.remove(path)
+        except (OSError, ValueError):
+            continue
+    return apps
+
+def cmd_list(args):
+    apps = running_apps()
+    if not apps:
+        logger.info("No running Hotoe apps")
+    for app in apps:
+        print(f"{app['id']}\tpid {app['pid']}\t{app['dir']}")
+
+def cmd_close(args):
+    targets = [a for a in running_apps() if a["id"] == args.app_id]
+    if not targets:
+        logger.error("No running app with id '%s', see: hotoe list", args.app_id)
+        sys.exit(1)
+    sig = signal.SIGKILL if args.force else signal.SIGTERM
+    for app in targets:
+        try:
+            os.kill(app["pid"], sig)
+            logger.info("Closing %s (pid %d)", app["id"], app["pid"])
+        except ProcessLookupError:
+            pass
+
 def cmd_version(args):
     print(f"\033[1mHotoe CLI {VERSION}\033[0m")
     print("Check latest releases on Github: https://github.com/KartofellFirst/hotoe")
 
 def cmd_update(args):
+    if PLATFORM not in ENGINE_ZIP_URL:
+        logger.error("No engine for this platform: %s", PLATFORM)
+        sys.exit(1)
     eng_dir = os.path.join(CACHE_DIR, PLATFORM)
     tmp_dir = eng_dir + ".new"
     shutil.rmtree(tmp_dir, ignore_errors=True)
     try:
         _fetch_engine_into(tmp_dir)
-    except Exception:
+    except Exception as e:
         shutil.rmtree(tmp_dir, ignore_errors=True)
-        logger.error("Update failed, keeping the installed engine")
+        logger.error("Update failed, keeping the installed engine: %s", e)
         sys.exit(1)
     shutil.rmtree(eng_dir, ignore_errors=True)
     os.rename(tmp_dir, eng_dir)
@@ -576,6 +541,14 @@ def main():
     compile_p.add_argument("-w", "--wd", dest="wd", help="working directory path")
     compile_p.add_argument("-s", "--set_main", dest="set_main", help="set main HTML file name")
     compile_p.set_defaults(func=cmd_compile)
+
+    list_p = sub.add_parser("list", help="show running apps")
+    list_p.set_defaults(func=cmd_list)
+
+    close_p = sub.add_parser("close", help="close a running app by its id")
+    close_p.add_argument("app_id")
+    close_p.add_argument("-f", "--force", action="store_true", help="kill an app that does not respond")
+    close_p.set_defaults(func=cmd_close)
 
     version_p = sub.add_parser("version", help="get current CLI version")
     version_p.set_defaults(func=cmd_version)
