@@ -5,8 +5,6 @@ The main repo of every Hotoe Engine. </p>
     <img src="https://img.shields.io/static/v1?label=&message=Wayland&color=darkgreen&">
     <img src="https://img.shields.io/static/v1?label=&message=macOS&color=yellow&">
     <img src="https://img.shields.io/static/v1?label=&message=Windows&color=orange&">
-    <img src="https://img.shields.io/static/v1?label=&message=aarch64&color=green&">
-    <img src="https://img.shields.io/static/v1?label=&message=AMD64&color=green&">
 </p>
 </h1>
 
