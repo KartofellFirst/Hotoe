@@ -73,55 +73,31 @@ It's fine, follow step by step: <br>
 </html>
 ```
 ---
-*Add `SIR` at the end of the `<body>` tag. And `CLOSE()` somewhere:*<br>
-<sup>CLOSE() to close the application. SIR - Set as Input Region. Minimal requirements for every application: at least one way to close it + area to interact with it</sup>
+*Add `sir` at the end of the `<body>` tag. And `CLOSE()` somewhere:*<br>
+<sup>CLOSE() to close the application. SIR - Set as Input Region</sup>
 ```html
-<body SIR> <!-- this should do -->
+<body sir> <!-- this should do -->
     <h1 onclick="CLOSE()">Hello World!</h1>
 </body>
 ```
 ---
 *Save and run this in your project's folder:*
-```
+
+```bash
 hotoe run
 ```
+
 **Done!**  
 If you have figured out how to close it (click the "Hello World!" text if don't), I think we can finish this quickstart right here. <br>
 For further instructions check [API docs](Fluent-X.md) or give it to your agent to study. <br>
 You can also see our [projects gallery](Showcase.md) <br>
-
-Our next recommendation will be: <br>
-Limit your body's width and height<br>
-
-```html 
-<body style="max-width: 50%; max-height: 30%;" SIR>
-```
-
-and 
-
-<details>
-<summary>Read the manners list</summary>
-<br>
-<blockquote>
-<br><ol>
-<li>EWA <b>does not</b> cover full screen for a long time without giving user an opportunity to temporarily hide it or collapse it into something small — <br><hr> 
-Your application has an advantage of user's system. It's above everything. As the carriers of such responsibility, we should always give user a choice.</li><br>
-<li>EWA <b>preferably</b> is not managing external applications lifecycle. We always try to keep content on the surface (inside the box we've been given)<br><hr>
-Exceptions: app launchers, docks or every other application whose main purpose is to help opening external windowed software or webpages.</li><br>
-<li>EWA <b>does not</b> interact with the WM.<br><hr>Leave it to normal apps. If you want a normal window use other frameworks.<br>Things like exclusive zone are not allowed too (if you even know what is it). Think of a EWA more like a guest in user's system.</li><br>
-<li>Everything that can be localized <b>must</b> be localized<br><hr>To keep your application snappy, sources must be pre-loaded. Ideally, your application has to be able to open offline.</li><br>
-<li>No <b>embedded content</b> should have access to the API<br><hr>The only rule that secures your application. You must open external links in user's standard browser where they are sandboxed. <br>Things like JS libraries and iframe content better be pre-loaded, so no one can inject fxAPI calls into them unnoticed. </li><br>
-<li>EWA decides itself how its UI looks. EWA's shapes are not necessarily rectangular. Minimize button might collapse, close button might minimize. We dont style your application with frames, dont tile them. We fight for EWA's beauty being untouched and we appreciate artists that bring life in their rises with our framework. <b>Don’t be scared</b> of making something unusual.</li><br>
-<br></ol>
-</blockquote>
-</details>
 
 **Welcome to the community!~**
 
 <br><br>
 
 ## Contributing
-We are always open to new ideas, bug reports, and contributions! If you want to help build the EWA ecosystem, feel free to submit a Pull Request or open an Issue.
+Open issues (slow) or contact directly to the repository owner (fast). 
 
 Everyone who helps with the project get added to [NOTICE](NOTICE)
 
