@@ -88,8 +88,10 @@ hotoe run
 ```
 
 **Done!**  
-If you have figured out how to close it (click the "Hello World!" text if don't), I think we can finish this quickstart right here. <br>
-For further instructions check [API docs](Fluent-X.md) or give it to your agent to study. <br>
+If you have figured out how to close it (click the "Hello World!" text if don't), I think we can finish this quickstart right here. 
+
+For further instructions check [API docs](Fluent-X.md) or give it to your agent to study.
+
 You can also see our [projects gallery](Showcase.md) <br>
 
 **Welcome to the community!~**
