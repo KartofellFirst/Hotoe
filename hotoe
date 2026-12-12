@@ -16,11 +16,11 @@ import sys
 import zipfile
 from urllib.request import Request, urlopen
 
-RELEASE = "https://github.com/KartofellFirst/Hotoe-Wayland/releases/download/v2.0.0"
+RELEASE = "https://github.com/KartofellFirst/Hotoe-Wayland/releases/download/v2.1.0"
 ENGINE_ZIP_URL = {"linux-wayland": f"{RELEASE}/Hotoe-Wayland.zip"}
 FXAPI_JS_URL = {"linux-wayland": f"{RELEASE}/fxAPI.js"}
 
-VERSION = "v0.4.0"
+VERSION = "v0.5.0"
 
 SYSTEM_PACKAGES_HINT = "e.g. Arch: sudo pacman -S pyside6 qt6-webengine layer-shell-qt python-pyzmq"
 
@@ -221,7 +221,8 @@ def check_python_bindings(venv_python):
 # ============================================================
 
 class AppParser:
-    def __init__(self, project_dir, fxapi_path, input_file, debug):
+    def __init__(self, project_dir, fxapi_path, input_file, debug, model=None):
+        self.model = model
         self.source_dir = project_dir
         self.input_file = os.path.join(project_dir, input_file)
         self.fxapi_path = fxapi_path
@@ -271,7 +272,8 @@ class AppParser:
         meta_tags = re.findall(r'<meta\s+name=["\']([^"\']+)["\']\s+content=["\']([^"\']+)["\']\s*/?>', self.content)
         folder = os.path.basename(os.path.abspath(self.source_dir))
         rid = hashlib.sha256(folder.encode()).hexdigest()[:16]
-        result = { "id": f"com.hotoe.dummy-{rid}", "developer": "sleepyhead_forgot_to_set_meta_tags", "debug": self.debug_mode }
+        result = { "id": f"com.hotoe.dummy-{rid}", "developer": "sleepyhead_forgot_to_set_meta_tags", "debug": self.debug_mode,
+                   "model": "lightweight" if self.model == "lightweight" else "independent" }
 
         for name, content in meta_tags:
             if name == 'id': result['id'] = content
@@ -404,7 +406,13 @@ def _copy_tree(src, dst):
             try: shutil.copy2(s, d)
             except: logger.warning("%s were ignored while copying project files", s)
 
-def stage_engine_into_project(project_dir, platform, input_file="index.html", debug=False):
+def stage_engine_into_project(project_dir, platform, input_file="index.html", debug=False, model=None):
+    dirs = [a["dir"] for a in running_apps() if a.get("ctl")]
+    if os.path.realpath(os.path.join(project_dir, ".hotoe")) in dirs: 
+        logger.error("""This application is already running. Re-launch may cause unexcpected behavior. 
+    If you truly want 2 instances of the exact same app, duplicate %s and run hotoe there""", os.path.realpath(os.path.join(project_dir, ".hotoe")))
+        sys.exit(1)
+    
     engine_dir = download_engine()
     fxapi_path = os.path.join(engine_dir, "fxAPI.js")
     output_dir = os.path.join(project_dir, ".hotoe")
@@ -414,12 +422,53 @@ def stage_engine_into_project(project_dir, platform, input_file="index.html", de
     _copy_tree(project_dir, execute_dir)
     _copy_tree(engine_dir, output_dir)
 
-    AppParser(project_dir, fxapi_path, input_file, debug).parse()
+    AppParser(project_dir, fxapi_path, input_file, debug, model).parse()
     return output_dir
 
 # ============================================================
 # Commands
 # ============================================================
+
+_CONTROL_SCRIPT = r"""
+import json, sys, zmq
+sock = zmq.Context().socket(zmq.REQ)
+sock.setsockopt(zmq.LINGER, 0)
+sock.setsockopt(zmq.RCVTIMEO, 6000)
+sock.connect("ipc://" + sys.argv[1])
+sock.send_string(sys.argv[2])
+print(sock.recv_string())
+"""
+
+def control_request(venv_python, ctl, message):
+    proc = subprocess.run([venv_python, "-c", _CONTROL_SCRIPT, ctl, json.dumps(message)],
+                          capture_output=True, text=True)
+    try:
+        return json.loads(proc.stdout)
+    except ValueError:
+        lines = proc.stderr.strip().splitlines()
+        return {"ok": False, "error": lines[-1] if lines else "no reply"}
+
+def hand_off(venv_python, output_dir, into):
+    if into is None:
+        return False
+    engines = [a for a in running_apps() if a.get("ctl")]
+    if into:
+        engines = [a for a in engines if a["id"] == into]
+        if not engines:
+            guests = [a["id"] for e in running_apps() for f in e.get("frames", []) if f["frame"] != 1 for a in [f]]
+            hint = " (it is a guest; --into takes the id of the engine's own app)" if into in guests else ""
+            logger.error("No running engine with id '%s'%s, see: hotoe list", into, hint)
+            sys.exit(1)
+    elif not engines:
+        logger.error("No engines are currently running to embed your application. Remove -i/--into flag")
+        sys.exit(1)
+    host = max(engines, key=lambda a: a["started"])
+    reply = control_request(venv_python, host["ctl"], {"cmd": "open", "dir": os.path.abspath(output_dir)})
+    if not reply.get("ok"):
+        logger.error("Could not open inside '%s': %s", host["id"], reply.get("error"))
+        sys.exit(1)
+    logger.info("Opened inside '%s' (frame %s)", host["id"], reply["frame"])
+    return True
 
 def cmd_run(args):
     project_dir = args.wd or os.getcwd()
@@ -436,8 +485,12 @@ def cmd_run(args):
             project_dir=project_dir,
             platform=PLATFORM,
             debug=args.debug,
-            input_file=args.set_main or "index.html"
+            input_file=args.set_main or "index.html",
+            model="lightweight" if args.into is not None else "independent",
         )
+
+        if hand_off(venv_python, output_dir, args.into):
+            return
 
         logger.info("Launching engine")
         try: subprocess.run([venv_python, "main.py"], cwd=output_dir, check=True)
@@ -484,6 +537,7 @@ def running_apps():
             os.remove(path)
         except (OSError, ValueError):
             continue
+    print(apps)
     return apps
 
 def cmd_list(args):
@@ -492,19 +546,34 @@ def cmd_list(args):
         logger.info("No running Hotoe apps")
     for app in apps:
         print(f"{app['id']}\tpid {app['pid']}\t{app['dir']}")
+        for frame in app.get("frames", []):
+            if frame["frame"] != 1:
+                print(f"  └ {frame['id']}\tframe {frame['frame']}\t{frame['dir']}")
 
 def cmd_close(args):
-    targets = [a for a in running_apps() if a["id"] == args.app_id]
-    if not targets:
+    apps = running_apps()
+    sig = signal.SIGKILL if args.force else signal.SIGTERM
+    found = False
+    for app in apps:
+        if app["id"] == args.app_id:  # the engine itself
+            found = True
+            try:
+                os.kill(app["pid"], sig)
+                logger.info("Closing %s (pid %d)", app["id"], app["pid"])
+            except ProcessLookupError:
+                pass
+        elif any(f["id"] == args.app_id for f in app.get("frames", [])):  # a guest
+            found = True
+            if args.force:
+                logger.warning("-f ignored: killing the process would also close '%s'", app["id"])
+            reply = control_request(ensure_wayland_venv(), app["ctl"], {"cmd": "close", "id": args.app_id})
+            if reply.get("ok"):
+                logger.info("Closing %s inside %s", args.app_id, app["id"])
+            else:
+                logger.error("Could not close %s: %s", args.app_id, reply.get("error", "not found"))
+    if not found:
         logger.error("No running app with id '%s', see: hotoe list", args.app_id)
         sys.exit(1)
-    sig = signal.SIGKILL if args.force else signal.SIGTERM
-    for app in targets:
-        try:
-            os.kill(app["pid"], sig)
-            logger.info("Closing %s (pid %d)", app["id"], app["pid"])
-        except ProcessLookupError:
-            pass
 
 def cmd_version(args):
     print(f"\033[1mHotoe CLI {VERSION}\033[0m")
@@ -535,6 +604,8 @@ def main():
     run_p.add_argument("-d", "--debug", dest="debug", action="store_true")
     run_p.add_argument("-w", "--wd", dest="wd", help="working directory path")
     run_p.add_argument("-s", "--set_main", dest="set_main", help="set main HTML file name")
+    run_p.add_argument("-i", "--into", nargs="?", const="", default=None, metavar="APP_ID",
+                       help="open the app inside a running engine: the one with this app id, or the newest one if omitted")
     run_p.set_defaults(func=cmd_run)
 
     compile_p = sub.add_parser("compile", help="compile the app into app.zip with run.sh file")
