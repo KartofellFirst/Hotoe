@@ -1,3 +1,24 @@
+<h1><p align=center>v0.5.0</p></h1>
+Now your apps can share one running engine, so if you dont want to run your lightweight hotoe-notifications in a separate heavy webview process or write it into your main project's `index.html`, you can do `hotoe run --into app.myapp.lol`
+
+<h3><p align=center>Wayland</p></h3>
+
+Every app now runs in an &lt;iframe> with its own socket
+
+<h3><p align=center>CLI</p></h3>
+
+Added `hotoe run --into/-i [app_id]` to insert one app into another (saving resources for light applications)
+
+<h3><p align=center>General</p></h3>
+Below is the list of general problems/changes you might not appreciate and I don't guarantee I'll fix them soon
+
+- A guest's external backend cannot use its own `*.ipc`, only the host's.
+- `push()` reaches every app in the engine.
+- A link click navigates the app's frame instead of being blocked.
+- Touch input is untested and likely broken with several apps, as pointer switching relies on hover ("touch input" means only on touchscreen devices. Mouse is fine, i hope you get it)
+
+<br><br><br><br>
+
 <h1><p align=center>v0.4.0</p></h1>
 
 0.4.0 brought a new backend to hotoe. It now works on Qt with chromium webview because the memory difference in some environments finally reached values too big to ignore _~300 Mib_ (chrome eats up less RAM, its faster, more reliable and modern).<br>
