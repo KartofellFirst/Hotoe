@@ -6,37 +6,21 @@ The main repo of every Hotoe Engine. </p>
     <img src="https://img.shields.io/static/v1?label=&message=macOS&color=yellow&">
     <img src="https://img.shields.io/static/v1?label=&message=Windows&color=orange&">
 </p>
-</h1>
+</h1><br>
+
+## Core concept
+Hotoe
+
+
+
+<br><br>
 
 ## Available platforms:
 - [Linux (Wayland Session)](https://github.com/KartofellFirst/Hotoe-Wayland) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{darkgreen}stable}$$
 - [MacOS](https://github.com/KartofellFirst/Hotoe-MacOS) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{yellow}planned}$$
 - [Windows](https://github.com/FaultedSapiens/Hotoe-Windows) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{red}alpha\ \ \(paused\)}$$
-<br><br><br>
-
-## Core concept
-**Despite the normal applications, widgets creation starts from the frontend and deserves a frontend-first language — such as HTML.**
-
-> [!IMPORTANT]
-> Quick terminology guide: <br>
-> [EWA](EWAs.md) — Enhanced Web Application (PWA analogy) <br>
-> ⤷ _HUDs, menus, bars, floating widgets, etc._
-
-**Hotoe** is a [quickshell](https://quickshell.org) alternative, built for fast creation and prototyping of the EWAs between operating systems. 
-
-Features:
-+ Minimalistic [JS API](Fluent-X.md) (Enough to build basic widgets (update system state values, open apps, execute scripts))
-+ If you need one, connect any backend you want to your project in 2 lines. (We don’t require specific language like Node/Rust/C, connect any using IPC)
-+ Real 1 minute [quick start](#one-minute-separates-you-from-your-hello-world-app) followed by further advices to improve your ideas
-+ [The biggest](https://google.com/search?q=How%20big%20WEB%20dev%20community%20is?) community (Number of people who know HTML is 10s if not 100s times bigger than people who knows QML. It is way more likely to find contributors with Hotoe)
-+ [Save](https://google.com/search?q=Why%20should%20I%20value%20my%20time?) time (Coding with fine-tuned high-level languages saves weeks of time (especially for newbies) and helps prototyping. That is why people choose Python over C/C++)
-
-<br>
-
-Popular questions -> [here](DeveloperQA.md) <br>
-Pages version of the repo -> [link](https://KartofellFirst.github.io/Hotoe)</b>
+  
 <br><br>
-
 
 ## Quick start 
 *Requirements:*  
@@ -50,7 +34,7 @@ Pages version of the repo -> [link](https://KartofellFirst.github.io/Hotoe)</b>
 
 <details><summary>I don’t understand</summary>
 It's fine, follow step by step: <br>
-0. Make sure <a href="Installation.md">hotoe CLI</a> is installed and working on your device <br>
+0. Make sure <a href="Installation.md">hotoe CLI</a> is installed and working on your device 
 1. Create a folder for your project somewhere, to keep files organized <br>
 2. Create a file named <code>index.html</code> in this folder <br>
 3. Right-click it and open with your text editor (not browser) <br>
@@ -71,25 +55,21 @@ It's fine, follow step by step: <br>
 </html>
 ```
 ---
-*Add `sir` at the end of the `<body>` tag. And `CLOSE()` somewhere:*<br>
-<sup>CLOSE() to close the application. SIR - Set as Input Region</sup>
+*Add `SIR` at the end of the `<body>` tag. And `CLOSE()` somewhere:*<br>
+<sup>CLOSE() to close the application. SIR - Set as Input Region. Minimal requirements for every application: at least one way to close it + area to interact with it</sup>
 ```html
-<body sir> <!-- this should do -->
+<body SIR> <!-- this should do -->
     <h1 onclick="CLOSE()">Hello World!</h1>
 </body>
 ```
 ---
 *Save and run this in your project's folder:*
-
-```bash
+```
 hotoe run
 ```
-
 **Done!**  
-If you have figured out how to close it (click the "Hello World!" text if don't), I think we can finish this quickstart right here. 
-
-For further instructions check [API docs](Fluent-X.md) or give it to your agent to study.
-
+If you have figured out how to close it (click the "Hello World!" text if don't), I think we can finish this quickstart right here. <br>
+For further instructions check [API docs](Fluent-X.md) or give it to your agent to study. <br>
 You can also see our [projects gallery](Showcase.md) <br>
 
 **Welcome to the community!~**
