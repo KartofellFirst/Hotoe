@@ -1,30 +1,69 @@
-# Installation.md
-How to setup our CLI (Download it from the releases)
+# Installation
 
-## requirements:
-+ `Python 3.11+`
-+ `pip`
+The Hotoe CLI is a single file. Download it from the [Releases page](https://github.com/KartofellFirst/Hotoe/releases), put in your `PATH` and you are done.
 
+Requirements: 
+- only python 3.11 or newer with pip
 
-## Linux/macOS:
-put somewhere safe, for example: <br>
-`~/bin/hotoe`
+## Linux / macOS
 
-make it executable: <br>
-`chmod +x ~/bin/hotoe`
+After downloading 
 
-add `~/bin` to path so you can hotoe <command> everywhere <br>
-Or call it with `~/bin/hotoe <command>` <br>
+1. Put the file in `~/.local/bin` and make it executable. (If you dont understand, just run the commands below)
+
+```sh
+mkdir -p ~/.local/bin
+mv ~/Downloads/hotoe ~/.local/bin/hotoe
+chmod +x ~/.local/bin/hotoe
+```
+
+2. Make sure `~/.local/bin` is in your `PATH` (many Linux distros add it automatically, macOS does not):
+
+```sh
+# bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+
+# zsh (default on macOS)
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+
+# fish
+fish_add_path ~/.local/bin
+```
+
+Restart your terminal, then check:
+
+```sh
+which hotoe | hotoe version
+```
+
+Or you can always call it directly with: `~/.local/bin/hotoe <command>` (useful when running as root on autostart)
+
 Done.
 
 ## Windows
-put it somewhere accessible: <br>
-`C:/hotoe`
 
-run with python: <br>
-`python "C:/hotoe" <command>`
+1. Put the downloaded file somewhere accessible, for example `C:\hotoe\hotoe`.
 
-Or create a custom `C:/bin/hotoe` script, then -> <br>
--> make it executable -> add `C:/bin` to PATH. <br>
-Now you can `hotoe <command>` everywhere. <br>
+2. Run it with Python:
+
+```bat
+python "C:\hotoe\hotoe" <command>
+```
+
+### or 
+
+To call it as just `hotoe`, after locating the file in `C:\hotoe\hotoe` create `C:\bin\hotoe.cmd`:
+
+```bat
+@python "C:\hotoe\hotoe" %*
+```
+
+and add `C:\bin` to your `PATH`. Now 
+
+```bat
+hotoe <command>
+```
+
+works everywhere
+
 Done.
