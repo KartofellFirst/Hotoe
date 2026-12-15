@@ -1,3 +1,24 @@
+<h1><p align=center>v0.5.0</p></h1>
+Now your apps can share one running engine, so if you dont want to run your lightweight hotoe-notifications in a separate heavy webview process or write it into your main project's `index.html`, you can do `hotoe run --into app.myapp.lol`
+
+<h3><p align=center>Wayland</p></h3>
+
+Every app now runs in an &lt;iframe> with its own socket
+
+<h3><p align=center>CLI</p></h3>
+
+Added `hotoe run --into/-i [app_id]` to insert one app into another (saving resources for light applications)
+
+<h3><p align=center>General</p></h3>
+Below is the list of general problems/changes you might not appreciate and I don't guarantee I'll fix them soon
+
+- A guest's external backend cannot use its own `*.ipc`, only the host's.
+- `push()` reaches every app in the engine.
+- A link click navigates the app's frame instead of being blocked.
+- Touch input is untested and likely broken with several apps, as pointer switching relies on hover ("touch input" means only on touchscreen devices. Mouse is fine, i hope you get it)
+
+<br><br><br><br>
+
 <h1><p align=center>v0.4.0</p></h1>
 
 0.4.0 brought a new backend to hotoe. It now works on Qt with chromium webview because the memory difference in some environments finally reached values too big to ignore _~300 Mib_ (chrome eats up less RAM, its faster, more reliable and modern).<br>
@@ -5,16 +26,16 @@ Also you can spot a few important bugfixes and a new convenient way of closing a
 
 <h3><p align=center>Wayland</p></h3>
 
+<sub>v2.0.0</sub><br>
 **The engine moved from GTK4 + WebKitGTK to Qt6 + QtWebEngine (Chromium)**<br>
-<sup>`localStorage` from the old engine is not carried over.</sup>
 
 New system dependencies: `pyside6`, `qt6-webengine`, `layer-shell-qt`, `pyzmq`.
 
 With debug enabled, DevTools open in Chromium at `http://127.0.0.1:9222`
 
 <sub>bugfixes:</sub><br>
-Removed the constant redraw and the 10 ms socket polling.<br>
-`kill()` no longer freezes the interface.
+Removed the constant window redraw (previously was redrawing on every frame) and the 10 ms socket polling.<br>
+`kill()` no longer freezes the interface (on slower hardware)
 
 <h3><p align=center>CLI</p></h3>
 
@@ -50,6 +71,7 @@ The next version will introduce new concepts and completely reject the old philo
 
 <h3><p align=center>Wayland</p></h3>
 
+<sub>v1.2.0</sub><br>
 _Input regions are now declared using HTML attributes instead of classes:_
 
 ```html
@@ -98,6 +120,7 @@ In most cases, you will be able to just run `hotoe run` in your old project fold
 
 <h3><p align=center>Wayland</p></h3>
 
+<sub>v1.1.0</sub><br>
 <i>major part of the sugar syntax was replaced with pure JS</i>
 
 now you can 
