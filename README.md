@@ -6,14 +6,14 @@ The main repo of every Hotoe Engine. </p>
     <img src="https://img.shields.io/static/v1?label=&message=macOS&color=yellow&">
     <img src="https://img.shields.io/static/v1?label=&message=Windows&color=orange&">
 </p>
-</h1><br>
+</h1>
 
 ## Core concept
 Hotoe is a way of quick DE building with HTML, JS and CSS. Its main focus is to make customizing your PC feel as easy as making a website layout without needing to learn niche languages as QML
 
-Instead of replacing web interfaces, Hotoe gives you tools to make them less demanding and more reliable. It is a compilation of dozens of design decisions you'd need to write yourself if weren’t using hotoe (electron/tauri, for example)
+Instead of replacing web interfaces, Hotoe gives you tools to make them less demanding and more reliable. It is a compilation of dozens of design decisions you'd need to write yourself if you weren’t using hotoe (electron/tauri, for example)
 
-<br><br>
+<br>
 
 ## Available platforms:
 - [Linux (Wayland Session)](https://github.com/KartofellFirst/Hotoe-Wayland) &nbsp;&nbsp;&nbsp;&nbsp; $${\color{darkgreen}stable}$$
