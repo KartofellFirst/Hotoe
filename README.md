@@ -11,7 +11,7 @@ The main repo of every Hotoe Engine. </p>
 ## Core concept
 Hotoe is a way of quick DE building with HTML, JS and CSS. Its main focus is to make customizing your PC feel as easy as making a website layout without needing to learn niche languages as QML
 
-Instead of replacing web interfaces Hotoe gives you tools on how to make it less demanding and more reliable. It is a compilation of dozens of design decisions that you would need to write yourself if weren’t using a hotoe (electron/tauri for example)
+Instead of replacing web interfaces, Hotoe gives you tools to make them less demanding and more reliable. It is a compilation of dozens of design decisions you'd need to write yourself if weren’t using hotoe (electron/tauri, for example)
 
 <br><br>
 
