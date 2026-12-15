@@ -7,7 +7,7 @@ Requirements:
 
 ## Linux / macOS
 
-After downloading 
+After the download is complete
 
 1. Put the file in `~/.local/bin` and make it executable. (If you dont understand, just run the commands below)
 
@@ -33,7 +33,7 @@ fish_add_path ~/.local/bin
 Restart your terminal, then check:
 
 ```sh
-which hotoe | hotoe version
+which hotoe && hotoe version
 ```
 
 Or you can always call it directly with: `~/.local/bin/hotoe <command>` (useful when running as root on autostart)
